@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IT Blog | Головна</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css">
+    <style>
+        html, body { height: 100%; }
+        body { display: flex; flex-direction: column; background-color: #f8f9fa; }
+        main { flex: 1 0 auto; }
+        .blog-card img { height: 200px; object-fit: cover; }
+        footer { background-color: #343a40; color: white; padding: 20px 0; flex-shrink: 0; }
+        [v-cloak] { display: none; }
+        .comment-section { background-color: #f1f3f5; border-radius: 5px; padding: 15px; margin-top: 15px; }
+    </style>
+</head>
+<body>
+
+    <header>
+        <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+            <div class="container">
+                <a class="navbar-brand" href="index.html">MyBlog</a>
+                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                    <span class="navbar-toggler-icon"></span>
+                </button>
+                <div class="collapse navbar-collapse" id="navbarNav">
+					<ul class="navbar-nav ms-auto">
+						<li class="nav-item"><a class="nav-link active btn btn-primary text-white ms-lg-2" href="index.html">Головна</a></li>
+						<li class="nav-item"><a class="nav-link" href="about.html">Про додаток</a></li>
+						
+						<li class="nav-item d-none" id="nav-profile"><a class="nav-link" href="profile.html">Профіль</a></li>
+						<li class="nav-item" id="nav-login"><a class="nav-link" href="login.html">Вхід</a></li>
+						<li class="nav-item" id="nav-register"><a class="nav-link btn btn-primary text-white ms-lg-2" href="register.html">Реєстрація</a></li>
+						<li class="nav-item d-none" id="nav-logout"><a class="nav-link text-danger ms-lg-3" href="#" onclick="globalLogout(event)">Вийти</a></li>
+					</ul>
+                </div>
+            </div>
+        </nav>
+    </header>
+
+    <main id="app" class="container my-5" v-cloak>
+        <div class="row">
+            <div class="col-12 text-center mb-4">
+                <h1 class="display-4">Блог про технології</h1>
+                <p class="lead">Найцікавіші новини зі світу IT та програмування</p>
+            </div>
+        </div>
+
+        <div class="row justify-content-center mb-5" v-if="currentUserId">
+            <div class="col-md-8">
+                <div class="card shadow-sm">
+                    <div class="card-body">
+                        <h5 class="card-title mb-3">Написати новий допис</h5>
+                        <form @submit.prevent="createPost">
+                            <div class="mb-3">
+                                <input type="text" class="form-control" v-model="newPost.title" placeholder="Заголовок" required>
+                            </div>
+                            <div class="mb-3">
+                                <textarea class="form-control" v-model="newPost.content" rows="3" placeholder="Про що хочете розповісти?" required></textarea>
+                            </div>
+                            <div class="mb-3">
+                                <input type="url" class="form-control" v-model="newPost.image_url" placeholder="URL картинки (необов'язково)">
+                            </div>
+                            <button type="submit" class="btn btn-primary">Опублікувати</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div v-if="posts.length === 0" class="text-center text-muted">
+            <h3>Поки що немає дописів. Будьте першим!</h3>
+        </div>
+
+        <div class="row g-4">
+            <div class="col-md-6 col-lg-4" v-for="post in posts" :key="post.id">
+                <div class="card h-100 shadow-sm blog-card">
+                    <img :src="post.image_url" class="card-img-top" alt="Обкладинка">
+                    <div class="card-body">
+                        <h5 class="card-title">{{ post.title }}</h5>
+                        <h6 class="card-subtitle mb-2 text-muted">Автор: {{ post.author_name }}</h6>
+                        <p class="card-text">{{ post.content }}</p>
+                        
+                        <div class="d-flex justify-content-between align-items-center mt-3">
+                            <button class="btn btn-outline-primary btn-sm" @click="toggleComments(post)">
+                                Коментарі
+                            </button>
+                            <button v-if="post.user_id == currentUserId" class="btn btn-danger btn-sm" @click="deletePost(post.id)">
+                                <i class="bi bi-trash"></i>
+                            </button>
+                        </div>
+
+                        <div v-if="post.showComments" class="comment-section mt-3">
+                            <h6 class="border-bottom pb-2">Обговорення</h6>
+                            
+                            <div v-if="post.comments && post.comments.length > 0">
+                                <div v-for="comment in post.comments" :key="comment.id" class="mb-2 p-2 bg-white rounded border">
+                                    <div class="d-flex justify-content-between">
+                                        <strong>{{ comment.author_name }}</strong>
+                                        <button v-if="comment.user_id == currentUserId" class="btn btn-sm text-danger p-0" @click="deleteComment(post, comment.id)">
+                                            <i class="bi bi-x-circle"></i>
+                                        </button>
+                                    </div>
+                                    <p class="mb-0 small">{{ comment.content }}</p>
+                                </div>
+                            </div>
+                            <div v-else class="small text-muted mb-2">Ще немає коментарів.</div>
+
+                            <form v-if="currentUserId" @submit.prevent="addComment(post)" class="mt-2 d-flex gap-2">
+                                <input type="text" class="form-control form-control-sm" v-model="post.newCommentText" placeholder="Ваш коментар..." required>
+                                <button type="submit" class="btn btn-sm btn-success">Відправити</button>
+                            </form>
+                            <div v-else class="small text-danger mt-2">Увійдіть, щоб коментувати.</div>
+                        </div>
+                    </div>
+                    <div class="card-footer text-muted small">
+                        {{ new Date(post.created_at).toLocaleDateString('uk-UA') }}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <footer class="text-center">
+        <div class="container">
+            <p>&copy; 2026 Лабораторна робота №1. Виконав(ла): Масан Анна, КВ-32.</p>
+            <p>Тематика: Блог з коментарями.</p>
+        </div>
+    </footer>
+
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <script>
+        document.addEventListener("DOMContentLoaded", () => {
+            const userId = localStorage.getItem('userId');
+            if (userId) {
+                document.getElementById('nav-profile')?.classList.remove('d-none');
+                document.getElementById('nav-logout')?.classList.remove('d-none');
+                document.getElementById('nav-login')?.classList.add('d-none');
+                document.getElementById('nav-register')?.classList.add('d-none');
+            }
+        });
+        function globalLogout(event) {
+            event.preventDefault();
+            localStorage.removeItem('userId');
+            window.location.href = 'login.html';
+        }
+    </script>
+    
+    <script>
+        const { createApp } = Vue;
+
+        createApp({
+            data() {
+                return {
+                    currentUserId: localStorage.getItem('userId'),
+                    posts: [],
+                    newPost: {
+                        title: '',
+                        content: '',
+                        image_url: ''
+                    }
+                }
+            },
+            async mounted() {
+                this.fetchPosts();
+            },
+            methods: {
+                async fetchPosts() {
+                    try {
+                        const res = await fetch('http://localhost:3000/api/posts');
+                        const data = await res.json();
+                        // Додаємо кожному допису змінні для керування UI коментарів
+                        this.posts = data.map(post => ({
+                            ...post,
+                            showComments: false,
+                            comments: [],
+                            newCommentText: ''
+                        }));
+                    } catch (err) { console.error("Помилка завантаження дописів", err); }
+                },
+                async createPost() {
+                    try {
+                        const res = await fetch('http://localhost:3000/api/posts', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                user_id: this.currentUserId,
+                                title: this.newPost.title,
+                                content: this.newPost.content,
+                                image_url: this.newPost.image_url
+                            })
+                        });
+                        if (res.ok) {
+                            this.newPost = { title: '', content: '', image_url: '' };
+                            this.fetchPosts(); // Оновлюємо список
+                        }
+                    } catch (err) { console.error(err); }
+                },
+                async deletePost(id) {
+                    if(!confirm('Видалити цей допис?')) return;
+                    try {
+                        const res = await fetch(`http://localhost:3000/api/posts/${id}`, {
+                            method: 'DELETE',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ user_id: this.currentUserId })
+                        });
+                        if (res.ok) this.fetchPosts();
+                    } catch (err) { console.error(err); }
+                },
+                async toggleComments(post) {
+                    post.showComments = !post.showComments;
+                    if (post.showComments) {
+                        this.loadComments(post);
+                    }
+                },
+                async loadComments(post) {
+                    try {
+                        const res = await fetch(`http://localhost:3000/api/posts/${post.id}/comments`);
+                        post.comments = await res.json();
+                    } catch (err) { console.error(err); }
+                },
+                async addComment(post) {
+                    try {
+                        const res = await fetch('http://localhost:3000/api/comments', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                post_id: post.id,
+                                user_id: this.currentUserId,
+                                content: post.newCommentText
+                            })
+                        });
+                        if (res.ok) {
+                            post.newCommentText = '';
+                            this.loadComments(post); // Оновлюємо коментарі
+                        }
+                    } catch (err) { console.error(err); }
+                },
+                async deleteComment(post, commentId) {
+                    try {
+                        const res = await fetch(`http://localhost:3000/api/comments/${commentId}`, {
+                            method: 'DELETE',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ user_id: this.currentUserId })
+                        });
+                        if (res.ok) this.loadComments(post);
+                    } catch (err) { console.error(err); }
+                }
+            }
+        }).mount('#app');
+    </script>
+</body>
+</html>
